@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Media Shelf</title>
+<meta name="theme-color" content="#d7263d">
+<meta name="description" content="Track your DVDs, Blu-rays, vinyl, CDs, tapes and games.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Media Shelf">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly record-store clerk — quick, confident, a little loud
+   IDEA: a crate of sleeves; every item is a little sleeve/case drawn for its format
+   PICTURE: the shelf grid itself, sleeves first, under a short red header band
+   COLOUR and TYPE: record-store red band, white ground, format colours as accents; Archivo 800 + Archivo
+   LAYOUT: header band w/ counts + format meter, toolbar, sleeve grid; dialog for add/edit */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121214);--ink:light-dark(#1b1b1f,#f1f1f3);--mute:light-dark(#62636b,#a2a3ab);--line:light-dark(#e4e4e8,#2a2a30);--card:light-dark(#ffffff,#1a1a1e);--soft:light-dark(#f3f3f5,#202026);--red:#d7263d;--redink:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+header.band{background:var(--red);color:var(--redink);padding-bottom:24px}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+h1{font-weight:800;font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;letter-spacing:-.02em}
+.sub{margin:6px 0 0;opacity:.9}
+.nums{display:flex;flex-wrap:wrap;gap:22px}
+.num b{display:block;font-size:28px;font-weight:800;line-height:1}
+.num span{font-size:13px;opacity:.9}
+.meter{display:flex;height:14px;border-radius:7px;overflow:hidden;background:rgba(255,255,255,.25);margin-top:20px}
+.meter i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:13px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c);vertical-align:-1px;box-shadow:0 0 0 1.5px rgba(255,255,255,.8)}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+header .btn.primary{background:#fff;color:#1b1b1f;border-color:#fff}
+.btn.danger{color:var(--red);border-color:var(--red)}
+.btn:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.card:focus-visible{outline:3px solid #1e6fd9;outline-offset:2px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-top:20px}
+.search{flex:1 1 240px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);padding:0 14px;font-size:16px}
+select{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);padding:0 10px;font-size:16px}
+.tabs,.chips{display:flex;gap:6px;overflow-x:auto;padding:12px 0 2px;scrollbar-width:thin}
+.chip{flex:none;min-height:38px;padding:0 14px;border-radius:19px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-size:14px;font-weight:600;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}
+.tabs .chip{border-radius:10px}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:18px;padding-top:18px}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;text-align:left;padding:0;display:flex;flex-direction:column;transition:transform .15s}
+.card:hover{transform:translateY(-3px)}
+.art{aspect-ratio:1;background:var(--soft);display:block}
+.art svg{width:100%;height:100%;display:block}
+.art{position:relative;overflow:hidden}
+.art .ci{position:absolute;inset:8%;display:flex;align-items:center;justify-content:center}
+.art .ci img{max-width:100%;max-height:100%;border-radius:3px;box-shadow:0 6px 16px rgba(0,0,0,.28),0 1px 3px rgba(0,0,0,.2)}
+.thumb{width:40px;height:40px;flex:none;border-radius:4px;background:var(--soft);display:grid;place-items:center;overflow:hidden}
+.thumb img,.thumb svg{max-width:100%;max-height:100%;display:block}
+.tcell{display:flex;gap:10px;align-items:flex-start}
+.coverrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.cprev{width:120px;height:120px;flex:none;border-radius:10px;background:var(--soft);display:grid;place-items:center;overflow:hidden}
+.cprev img{max-width:92%;max-height:92%;object-fit:contain;box-shadow:0 4px 12px rgba(0,0,0,.25)}.cprev svg{width:100%;height:100%}
+.cbtns{display:flex;flex-direction:column;gap:8px;flex:1 1 180px}
+.cbtns .btn{width:100%}
+label.filebtn{display:flex;flex-direction:row;align-items:center;justify-content:center;font-size:16px;color:var(--ink)}
+.cres{border:1.5px solid var(--line);border-radius:12px;padding:12px}
+.cres p{margin:0 0 10px;font-size:14px;color:var(--mute)}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.cpick{border:2px solid transparent;border-radius:10px;background:var(--soft);padding:6px;cursor:pointer;display:flex;flex-direction:column;gap:4px;align-items:center;font-size:11px;color:var(--mute);text-align:center;line-height:1.25}
+.cpick img{width:100%;aspect-ratio:1;object-fit:contain}
+.cpick[aria-pressed=true]{border-color:#1e6fd9}
+.cpick:focus-visible{outline:3px solid #1e6fd9;outline-offset:2px}
+.meta{padding:10px 12px 12px}
+.t{font-weight:800;font-size:15px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.c{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tagrow{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.tag{font-size:12px;font-weight:600;padding:2px 7px;border-radius:5px;background:var(--soft);white-space:nowrap}
+.tag.f{background:var(--c);color:#fff}
+.tag.w{background:#ffe8a3;color:#5a4300}.tag.l{background:#ffd5d9;color:#7a1020}
+table.list{width:100%;border-collapse:collapse;margin-top:18px;font-size:15px}
+.list th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;border-bottom:1.5px solid var(--line);padding:8px}
+.list td{border-bottom:1px solid var(--line);padding:10px 8px;vertical-align:top}
+.list tr[data-id]{cursor:pointer}.list tr[data-id]:hover td{background:var(--soft)}
+.list td.r{text-align:right;white-space:nowrap}
+.empty{padding:48px 16px;text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:14px;margin-top:18px}
+.empty b{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}
+dialog{border:0;border-radius:16px;padding:0;width:min(640px,94vw);max-height:92vh;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1.5px solid var(--line)}
+.dh h2{margin:0;font-size:22px;font-weight:800}
+.db{padding:18px 20px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.db .full{grid-column:1/-1}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--mute)}
+label input,label select,label textarea{min-height:44px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg);padding:8px 12px;font-size:16px;color:var(--ink);font-weight:400}
+textarea{min-height:80px;resize:vertical}
+.df{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;padding:16px 20px;border-top:1.5px solid var(--line)}
+.df div{display:flex;gap:10px;flex-wrap:wrap}
+.loan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;padding:14px;border-radius:12px;background:var(--soft)}
+.chips.sub{padding-top:6px}.chips.sub .chip{min-height:34px;font-size:13px}
+.x{width:44px;height:44px;border:0;background:none;font-size:26px;cursor:pointer;border-radius:10px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;margin-top:14px;padding:12px 14px;border-radius:12px;background:light-dark(#fff4cc,#3a3112);color:light-dark(#4a3a00,#ffe7a0);font-size:15px}
+.bar.info{background:light-dark(#e6f0ff,#14243d);color:light-dark(#0f2f63,#cfe0ff)}
+.bar div{display:flex;gap:8px;flex-wrap:wrap}.bar .btn{min-height:40px;padding:0 14px;background:transparent;border-color:currentColor;color:inherit}
+.bar .btn.primary{background:currentColor}.bar .btn.primary span{color:light-dark(#fff,#1b1b1f)}
+.prot{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:15px}
+.prot li{display:flex;gap:10px;align-items:flex-start}.prot b{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;color:#fff;background:#9aa0a8}
+.prot b.ok{background:#1f8a4c}.prot b.no{background:#c2410c}
+header .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.7)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+@media(max-width:600px){.db,.loan{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.nums{gap:16px}.list .hide-s{display:none}}
+@media(prefers-reduced-motion:reduce){.card{transition:none}.card:hover{transform:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Media Shelf</h1>
+        <p class="sub" id="sub">Your discs, records and tapes in one place.</p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn ghost" id="installBtn" hidden>Install app</button><button class="btn primary" id="addBtn">+ Add item</button></div>
+    </div>
+    <div class="nums" id="nums" style="margin-top:20px"></div>
+    <div class="meter" id="meter" aria-hidden="true"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+</header>
+
+<main class="band" style="padding-top:8px">
+  <div class="wrap">
+    <div class="tabs" id="tabs" role="group" aria-label="Status"></div>
+    <div class="tools">
+      <input class="search" id="q" type="search" placeholder="Search title, artist, director, genre, barcode…" aria-label="Search">
+      <select id="sort" aria-label="Sort">
+        <option value="added">Recently added</option>
+        <option value="title">Title A–Z</option>
+        <option value="creator">Artist / director A–Z</option>
+        <option value="year">Year (newest)</option>
+        <option value="price">Price (highest)</option>
+      </select>
+      <button class="btn" id="viewBtn" aria-label="Toggle grid or list view">List view</button>
+      <button class="btn" id="autoBtn" hidden>Find missing covers</button>
+      <button class="btn" id="ioBtn">Import / export</button>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="Format"></div>
+    <div class="chips sub" id="consoles" role="group" aria-label="Console" hidden></div>
+    <p class="note" id="status" hidden></p>
+    <div class="bar" id="backupBar" hidden><span id="backupMsg"></span><div><button class="btn primary" id="barBackup"><span>Download backup</span></button><button class="btn" id="barLater">Later</button></div></div>
+    <div class="bar info" id="iosBar" hidden><span>On iPhone or iPad, tap <b>Share</b> then <b>Add to Home Screen</b>. Safari can clear saved data for sites you haven't visited in a while, but not for apps on your home screen.</span><div><button class="btn" id="iosLater">Got it</button></div></div>
+    <div id="out"></div>
+  </div>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlgT">
+  <form id="form" method="dialog">
+    <div class="dh"><h2 id="dlgT">Add item</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
+    <div class="db">
+      <label class="full">Title *<input name="title" id="fTitle" required autocomplete="off"></label>
+      <div class="full coverrow">
+        <div class="cprev" id="cPrev"></div>
+        <div class="cbtns">
+          <button type="button" class="btn" id="cFind">Find cover online</button>
+          <label class="btn filebtn">Upload or take a photo<input type="file" id="cFile" accept="image/*" hidden></label>
+          <button type="button" class="btn" id="cRemove">Remove cover</button>
+        </div>
+      </div>
+      <div class="full cres" id="cRes" hidden></div>
+      <label>Format<select name="format" id="fFormat"></select></label>
+      <label id="platWrap">Console / platform<select name="platform" id="fPlatform"></select></label>
+      <label>Status<select name="status" id="fStatus"><option value="owned">In collection</option><option value="wishlist">Wishlist</option><option value="loaned">Loaned out</option></select></label>
+      <div class="full loan" id="loanWrap">
+        <label>Loaned to<input name="loanedTo" id="fLoanTo" autocomplete="off" list="borrowers" placeholder="Name"></label>
+        <label>Date loaned<input type="date" name="loanDate" id="fLoanDate"></label>
+      </div>
+      <label class="full" id="creatorL"><span id="creatorT">Artist / director / studio</span><input name="creator" autocomplete="off"></label>
+      <label>Year<input name="year" inputmode="numeric" pattern="[0-9]{4}" placeholder="1999"></label>
+      <label>Genre<input name="genre" autocomplete="off" list="genres"></label>
+      <label>Condition<select name="condition"><option value="">—</option><option>Sealed</option><option>Mint</option><option>Near mint</option><option>Very good</option><option>Good</option><option>Fair</option><option>Poor</option></select></label>
+      <label>Edition / notes on version<input name="edition" placeholder="Steelbook, 180g, Criterion…" autocomplete="off"></label>
+      <label>Shelf / location<input name="location" placeholder="Living room, shelf B" autocomplete="off"></label>
+      <label>Price paid ($)<input name="price" inputmode="decimal" placeholder="0.00"></label>
+      <label>Barcode / UPC<input name="barcode" inputmode="numeric" autocomplete="off"></label>
+      
+      <label class="full">Notes<textarea name="notes"></textarea></label>
+    </div>
+    <div class="df">
+      <div><button type="button" class="btn danger" id="delBtn">Delete</button></div>
+      <div><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary" id="saveBtn">Save</button></div>
+    </div>
+  </form>
+</dialog>
+<datalist id="genres"></datalist><datalist id="borrowers"></datalist>
+
+<dialog id="io" aria-labelledby="ioT">
+  <div class="dh"><h2 id="ioT">Import / export</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>
+  <div class="db">
+    <ul class="prot full" id="prot"></ul>
+    <p class="full" style="margin:0;color:var(--mute);font-size:15px">Your shelf is saved in this browser, on this device. The app reminds you to download a JSON backup now and then; it is also how you move your collection to another device or browser. CSV opens in Excel or Google Sheets. To import, paste JSON from a backup, or CSV with a header row using the same column names.</p>
+    <div class="full" style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="dlJson">Download JSON backup</button><button class="btn" id="dlCsv">Download CSV</button><button class="btn" id="cpCsv">Copy CSV</button></div>
+    <label class="full">Import from a file (.json or .csv)<input type="file" id="ioFile" accept=".json,.csv,application/json,text/csv"></label>
+    <label class="full">Paste to import<textarea id="ioText" style="min-height:140px" placeholder='title,creator,format,year&#10;"Rumours","Fleetwood Mac",Vinyl,1977'></textarea></label>
+  </div>
+  <div class="df"><span class="note" id="ioMsg" style="margin:0"></span><div><button class="btn primary" id="impBtn">Import</button></div></div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const FORMATS=[["Vinyl","#1b1b1f"],["CD","#8a94a6"],["DVD","#5b6270"],["Blu-ray","#1e6fd9"],["4K UHD","#b8860b"],["Cassette","#c2410c"],["VHS","#374151"],["Game","#7c3aed"],["Other","#0f766e"]];
+const FC=Object.fromEntries(FORMATS);
+const PLATFORMS=[
+ ["Nintendo",[["NES","NES"],["Super Nintendo (SNES)","SNES"],["Nintendo 64","N64"],["GameCube","GCN"],["Wii","Wii"],["Wii U","Wii U"],["Nintendo Switch","Switch"],["Nintendo Switch 2","Switch 2"],["Game Boy","GB"],["Game Boy Color","GBC"],["Game Boy Advance","GBA"],["Nintendo DS","DS"],["Nintendo 3DS","3DS"],["Virtual Boy","VB"]]],
+ ["PlayStation",[["PlayStation","PS1"],["PlayStation 2","PS2"],["PlayStation 3","PS3"],["PlayStation 4","PS4"],["PlayStation 5","PS5"],["PSP","PSP"],["PlayStation Vita","Vita"]]],
+ ["Xbox",[["Xbox","Xbox"],["Xbox 360","360"],["Xbox One","XB1"],["Xbox Series X|S","Series X|S"]]],
+ ["Sega",[["Master System","SMS"],["Genesis / Mega Drive","Genesis"],["Sega CD","Sega CD"],["Sega 32X","32X"],["Saturn","Saturn"],["Dreamcast","DC"],["Game Gear","GG"]]],
+ ["Atari",[["Atari 2600","2600"],["Atari 5200","5200"],["Atari 7800","7800"],["Atari Jaguar","Jaguar"],["Atari Lynx","Lynx"]]],
+ ["Other classic",[["Magnavox Odyssey","Odyssey"],["Intellivision","Intv"],["ColecoVision","Coleco"],["TurboGrafx-16","TG-16"],["Neo Geo","Neo Geo"],["Neo Geo Pocket Color","NGPC"],["3DO","3DO"]]],
+ ["Computer & other",[["PC","PC"],["Mac","Mac"],["Other","Other"]]]];
+const PSHORT=Object.fromEntries(PLATFORMS.flatMap(([,l])=>l));
+const fmtDate=d=>{if(!d)return"";const t=new Date(d+"T00:00:00");return isNaN(t)?d:t.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})};
+const daysSince=d=>{const t=new Date(d+"T00:00:00");return isNaN(t)?null:Math.max(0,Math.floor((Date.now()-t)/864e5))};
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const FIELDS=["title","creator","format","year","genre","condition","edition","status","loanedTo","loanDate","platform","location","price","barcode","notes","added"];
+const STAT={all:"Everything",owned:"Collection",wishlist:"Wishlist",loaned:"Loaned out"};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=n=>"$"+(Number(n)||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const covers=new Map();
+let items=[],fmt="All",plat="All",tab="all",view="grid",editing=null;
+try{view=localStorage.getItem("shelf-view")||"grid"}catch(e){}
+
+function hue(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return h%360}
+function art(it){
+  const h=hue(it.title+it.creator),bg=`hsl(${h} 55% 52%)`,bg2=`hsl(${(h+40)%360} 60% 38%)`,lbl=`hsl(${(h+180)%360} 70% 60%)`;
+  const ini=esc((it.title||"?").trim().slice(0,1).toUpperCase()),fc=FC[it.format]||FC.Other,id="g"+(it.id||"x").replace(/[^a-z0-9]/gi,"");
+  const grad=`<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${bg}"/><stop offset="1" stop-color="${bg2}"/></linearGradient></defs>`;
+  const big=(x,y,s)=>`<text x="${x}" y="${y}" font-family="Archivo,Arial,sans-serif" font-weight="800" font-size="${s}" fill="#fff" fill-opacity=".92" text-anchor="middle" dominant-baseline="central">${ini}</text>`;
+  const f=it.format;let b="";
+  if(f==="Vinyl")b=`<circle cx="118" cy="100" r="72" fill="#111"/><circle cx="118" cy="100" r="60" fill="none" stroke="#333" stroke-width="1"/><circle cx="118" cy="100" r="48" fill="none" stroke="#2a2a2a" stroke-width="1"/><circle cx="118" cy="100" r="22" fill="${lbl}"/><circle cx="118" cy="100" r="3" fill="#111"/><rect x="18" y="28" width="144" height="144" rx="3" fill="url(#${id})"/><rect x="18" y="28" width="144" height="144" rx="3" fill="none" stroke="#000" stroke-opacity=".15"/>${big(90,100,64)}`;
+  else if(f==="CD")b=`<rect x="24" y="24" width="152" height="152" rx="6" fill="url(#${id})"/><rect x="24" y="24" width="14" height="152" fill="#000" fill-opacity=".18"/><circle cx="112" cy="100" r="58" fill="#e6e9ef" fill-opacity=".55"/><circle cx="112" cy="100" r="16" fill="url(#${id})"/><circle cx="112" cy="100" r="5" fill="#fff" fill-opacity=".9"/><rect x="24" y="24" width="152" height="152" rx="6" fill="#fff" fill-opacity=".08" stroke="#fff" stroke-opacity=".5"/>`;
+  else if(f==="DVD"||f==="Blu-ray"||f==="4K UHD"){const band=f==="Blu-ray"?"#1e6fd9":f==="4K UHD"?"#111":"#2b2d33",tx=f==="DVD"?"DVD":f==="Blu-ray"?"Blu-ray":"4K UHD";b=`<rect x="44" y="14" width="112" height="172" rx="8" fill="${band}"/><rect x="50" y="40" width="100" height="140" rx="3" fill="url(#${id})"/><text x="100" y="28" font-family="Archivo,Arial,sans-serif" font-weight="800" font-size="12" fill="${f==="4K UHD"?"#e8c25a":"#fff"}" text-anchor="middle" dominant-baseline="central">${tx}</text>${big(100,110,58)}`}
+  else if(f==="Cassette")b=`<rect x="18" y="46" width="164" height="108" rx="10" fill="#2a2a2e"/><rect x="30" y="56" width="140" height="58" rx="5" fill="url(#${id})"/><rect x="58" y="72" width="84" height="28" rx="14" fill="#1a1a1d"/><circle cx="74" cy="86" r="10" fill="#eee"/><circle cx="126" cy="86" r="10" fill="#eee"/><path d="M60 154 L72 128 H128 L140 154Z" fill="#1f1f22"/>`;
+  else if(f==="VHS")b=`<rect x="14" y="52" width="172" height="100" rx="5" fill="#1d1f24"/><rect x="26" y="62" width="76" height="54" rx="3" fill="url(#${id})"/><rect x="112" y="70" width="62" height="34" rx="3" fill="#0b0b0d"/><circle cx="128" cy="87" r="9" fill="#333"/><circle cx="158" cy="87" r="9" fill="#333"/><rect x="26" y="126" width="148" height="14" rx="2" fill="#2d3038"/>`;
+  else if(f==="Game")b=`<rect x="40" y="16" width="120" height="168" rx="8" fill="#1c1c22"/><rect x="46" y="22" width="108" height="156" rx="4" fill="url(#${id})"/><rect x="46" y="22" width="108" height="18" fill="${fc}"/>${it.platform?`<text x="100" y="31" font-family="Archivo,Arial,sans-serif" font-weight="800" font-size="11" fill="#fff" text-anchor="middle" dominant-baseline="central">${esc(PSHORT[it.platform]||it.platform)}</text>`:""}${big(100,108,58)}`;
+  else b=`<rect x="30" y="30" width="140" height="140" rx="16" fill="url(#${id})"/>${big(100,100,64)}`;
+  return `<svg viewBox="0 0 200 200" role="img" aria-label="${esc(it.format)} cover placeholder">${grad}${b}</svg>`;
+}
+
+function coverHTML(it){const c=covers.get(it.id);return c?`<img src="${esc(c)}" alt="" loading="lazy" decoding="async">`:art(it)}
+function visible(){
+  const q=$("#q").value.trim().toLowerCase();
+  let r=items.filter(it=>(tab==="all"||it.status===tab)&&(fmt==="All"||it.format===fmt)&&(fmt!=="Game"||plat==="All"||it.platform===plat));
+  if(q)r=r.filter(it=>["title","creator","genre","barcode","edition","location","notes","loanedTo","platform"].some(k=>String(it[k]||"").toLowerCase().includes(q)));
+  const s=$("#sort").value,cmp=(a,b)=>String(a).localeCompare(String(b),undefined,{sensitivity:"base",numeric:true});
+  r.sort(s==="title"?(a,b)=>cmp(a.title,b.title):s==="creator"?(a,b)=>cmp(a.creator||"~",b.creator||"~")||cmp(a.title,b.title):s==="year"?(a,b)=>(+b.year||0)-(+a.year||0):s==="price"?(a,b)=>(+b.price||0)-(+a.price||0):(a,b)=>cmp(b.added||"",a.added||""));
+  return r;
+}
+
+function render(){
+  const owned=items.filter(i=>i.status!=="wishlist");
+  const counts=FORMATS.map(([f,c])=>[f,c,owned.filter(i=>i.format===f).length]).filter(x=>x[2]);
+  const spent=owned.reduce((s,i)=>s+(parseFloat(i.price)||0),0);
+  $("#nums").innerHTML=[[owned.length,"in collection"],[items.filter(i=>i.status==="wishlist").length,"on wishlist"],[items.filter(i=>i.status==="loaned").length,"loaned out"],[money(spent),"spent"]].map(([n,l])=>`<div class="num"><b>${esc(n)}</b><span>${l}</span></div>`).join("");
+  $("#meter").innerHTML=counts.map(([f,c,n])=>`<i style="width:${n/owned.length*100}%;background:${c}" title="${esc(f)}: ${n}"></i>`).join("");
+  $("#legend").innerHTML=counts.map(([f,c,n])=>`<span style="--c:${c}">${esc(f)} ${n}</span>`).join("");
+  $("#tabs").innerHTML=Object.entries(STAT).map(([k,l])=>`<button class="chip" data-tab="${k}" aria-pressed="${tab===k}">${l} · ${k==="all"?items.length:items.filter(i=>i.status===k).length}</button>`).join("");
+  $("#chips").innerHTML=`<button class="chip" data-fmt="All" aria-pressed="${fmt==="All"}">All formats</button>`+FORMATS.map(([f,c])=>`<button class="chip" data-fmt="${f}" aria-pressed="${fmt===f}" style="--c:${c}"><span class="dot"></span>${f}</button>`).join("");
+  const owned_plats=[...new Set(items.filter(i=>i.format==="Game"&&i.platform).map(i=>i.platform))];
+  const order=PLATFORMS.flatMap(([,l])=>l.map(x=>x[0]));owned_plats.sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+  if(plat!=="All"&&!owned_plats.includes(plat))plat="All";
+  $("#consoles").hidden=fmt!=="Game"||!owned_plats.length;
+  $("#consoles").innerHTML=`<button class="chip" data-plat="All" aria-pressed="${plat==="All"}">All consoles</button>`+owned_plats.map(pl=>`<button class="chip" data-plat="${esc(pl)}" aria-pressed="${plat===pl}">${esc(pl)} · ${items.filter(i=>i.format==="Game"&&i.platform===pl).length}</button>`).join("");
+  $("#borrowers").innerHTML=[...new Set(items.map(i=>i.loanedTo).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join("");
+  $("#genres").innerHTML=[...new Set(items.map(i=>i.genre).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join("");
+  $("#viewBtn").textContent=view==="grid"?"List view":"Grid view";
+  const r=visible(),out=$("#out");
+  if(!items.length){out.innerHTML=`<div class="empty"><b>Your shelf is empty</b>Add your first DVD, record, CD or tape with “+ Add item”, or paste a list under Import / export.</div>`;return}
+  if(!r.length){out.innerHTML=`<div class="empty"><b>Nothing matches</b>Try a different search or format.</div>`;return}
+  const ftag=it=>`<span class="tag f" style="--c:${FC[it.format]||FC.Other}">${esc(it.format==="Game"&&it.platform?it.platform:it.format)}</span>`;
+  const ltag=it=>{const d=it.loanDate?daysSince(it.loanDate):null;return `<span class="tag l" title="${it.loanDate?"Loaned "+esc(fmtDate(it.loanDate)):""}">Loaned${it.loanedTo?" · "+esc(it.loanedTo):""}${d!==null?" · "+(d===0?"today":d+"d ago"):""}</span>`};
+  const tags=it=>`${ftag(it)}${it.year?`<span class="tag">${esc(it.year)}</span>`:""}${it.status==="wishlist"?`<span class="tag w">Wishlist</span>`:""}${it.status==="loaned"?ltag(it):""}`;
+  out.innerHTML=view==="grid"
+    ?`<div class="grid">${r.map(it=>`<button class="card" data-id="${esc(it.id)}"><span class="art">${covers.has(it.id)?`<span class="ci">${coverHTML(it)}</span>`:art(it)}</span><span class="meta"><span class="t">${esc(it.title)}</span><span class="c">${esc(it.creator||"—")}</span><span class="tagrow">${tags(it)}</span></span></button>`).join("")}</div>`
+    :`<div class="scroll"><table class="list"><thead><tr><th>Title</th><th>Format / console</th><th class="hide-s">Artist / director</th><th class="hide-s">Location</th><th class="r">Year</th></tr></thead><tbody>${r.map(it=>`<tr data-id="${esc(it.id)}" tabindex="0"><td><div class="tcell"><span class="thumb">${coverHTML(it)}</span><div><b>${esc(it.title)}</b>${it.status!=="owned"?`<div class="tagrow">${it.status==="wishlist"?'<span class="tag w">Wishlist</span>':ltag(it)}</div>`:""}</div></div></td><td>${ftag(it)}</td><td class="hide-s">${esc(it.creator)}</td><td class="hide-s">${esc(it.location)}</td><td class="r">${esc(it.year)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+/* ---------- storage: localStorage + IndexedDB mirror, persistent-storage request ---------- */
+const KEY="media-shelf-items",MKEY="media-shelf-meta";
+let meta={savedAt:"",lastBackup:"",changes:0,snooze:"",iosDismissed:false},persisted=null,idbOK=false;
+function setStatus(t){$("#status").textContent=t;$("#status").hidden=!t}
+function readMeta(){try{meta={...meta,...JSON.parse(localStorage.getItem(MKEY)||"{}")}}catch(e){}}
+function writeMeta(){try{localStorage.setItem(MKEY,JSON.stringify(meta))}catch(e){}}
+// IndexedDB: a second, independent copy of the shelf
+const idb={
+  open(){return this.p||(this.p=new Promise((res,rej)=>{if(!window.indexedDB)return rej("no idb");const r=indexedDB.open("media-shelf",2);r.onupgradeneeded=()=>{const d=r.result;for(const n of ["kv","covers"])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
+  async get(k,st="kv"){const d=await this.open();return new Promise((res,rej)=>{const r=d.transaction(st).objectStore(st).get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
+  async set(k,v,st="kv"){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction(st,"readwrite");t.objectStore(st).put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})},
+  async del(k,st="kv"){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction(st,"readwrite");t.objectStore(st).delete(k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})},
+  async all(st){const d=await this.open();return new Promise((res,rej)=>{const out=[],r=d.transaction(st).objectStore(st).openCursor();r.onsuccess=()=>{const c=r.result;if(c){out.push([c.key,c.value]);c.continue()}else res(out)};r.onerror=()=>rej(r.error)})}
+};
+async function mirror(){try{await idb.set("shelf",{savedAt:meta.savedAt,items});idbOK=true}catch(e){idbOK=false}}
+async function askPersist(){
+  try{if(!navigator.storage?.persist)return;persisted=await navigator.storage.persisted();if(!persisted)persisted=await navigator.storage.persist()}catch(e){}
+}
+function saveLocal(){
+  meta.savedAt=new Date().toISOString();meta.changes=(meta.changes||0)+1;
+  let lsOK=true;
+  try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){lsOK=false}
+  writeMeta();
+  mirror().then(()=>{if(!lsOK&&!idbOK)toast("Couldn't save — your browser is blocking storage. Download a backup.")});
+  if(persisted!==true)askPersist();
+}
+async function load(){
+  readMeta();
+  let ls=null;try{ls=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}
+  items=Array.isArray(ls)?ls:[];render();
+  try{
+    const copy=await idb.get("shelf");idbOK=true;
+    const lsEmpty=!items.length,idbHas=copy&&Array.isArray(copy.items)&&copy.items.length;
+    if(idbHas&&(lsEmpty||(copy.savedAt||"")>(meta.savedAt||""))){
+      items=copy.items;meta.savedAt=copy.savedAt||meta.savedAt;
+      try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}
+      writeMeta();if(lsEmpty)toast("Restored your shelf from backup storage");render();
+    }else if(items.length)mirror();
+  }catch(e){idbOK=false;if(!Array.isArray(ls))setStatus("This browser is blocking storage, so changes won't be kept. Try a normal (non-private) window.")}
+  try{persisted=await navigator.storage?.persisted?.()??null}catch(e){}
+  bars();
+  loadCovers().then(bars);
+}
+async function put(it){const i=items.findIndex(x=>x.id===it.id);i>=0?items[i]=it:items.push(it);saveLocal();render();bars()}
+async function putMany(list){items.push(...list);saveLocal();render();bars()}
+async function del(id){items=items.filter(x=>x.id!==id);saveLocal();render();bars()}
+window.addEventListener("storage",e=>{if(e.key===KEY)load()});
+
+/* ---------- backup reminder, install prompts, protection status ---------- */
+const days=iso=>iso?(Date.now()-new Date(iso))/864e5:Infinity;
+const standalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+function needsBackup(){
+  if(!items.length||!meta.changes)return false;
+  if(meta.snooze&&new Date(meta.snooze)>new Date())return false;
+  return meta.lastBackup?(meta.changes>=25||days(meta.lastBackup)>=14):meta.changes>=5;
+}
+function bars(){
+  autoBtn();
+  const nb=needsBackup();$("#backupBar").hidden=!nb;
+  if(nb)$("#backupMsg").textContent=meta.lastBackup?`${meta.changes} change${meta.changes==1?"":"s"} since your last backup on ${fmtDate(meta.lastBackup.slice(0,10))}.`:`You've added ${items.length} item${items.length==1?"":"s"} but haven't downloaded a backup yet.`;
+  $("#iosBar").hidden=!(isIOS&&!standalone()&&!meta.iosDismissed&&items.length>0);
+  protStatus();
+}
+function protStatus(){
+  const row=(st,t)=>`<li><b class="${st}">${st==="ok"?"✓":st==="no"?"!":"–"}</b><span>${t}</span></li>`;
+  $("#prot").innerHTML=[
+    persisted===true?row("ok","Permanent storage is on. The browser won't clear your shelf to free up space."):persisted===false?row("no","The browser hasn't granted permanent storage yet. Using the app regularly, or installing it, usually earns it."):row("","This browser doesn't report storage permanence."),
+    idbOK?row("ok","A second copy is kept in the browser's database and restores automatically if the first is lost."):row("no","Only one copy could be saved in this browser."),
+    standalone()?row("ok","Running as an installed app."):row("",isIOS?"Not installed. On iPhone, Share → Add to Home Screen protects your data best.":"Not installed. Installing it keeps it handy and helps the browser keep your data."),
+    meta.lastBackup?row(days(meta.lastBackup)<14?"ok":"no",`Last backup downloaded ${fmtDate(meta.lastBackup.slice(0,10))}.`):row("no","No backup downloaded yet.")
+  ].join("");
+}
+function markBackedUp(){meta.lastBackup=new Date().toISOString();meta.changes=0;meta.snooze="";writeMeta();bars()}
+let installEvt=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;$("#installBtn").hidden=false});
+window.addEventListener("appinstalled",()=>{$("#installBtn").hidden=true;installEvt=null;askPersist().then(bars)});
+$("#installBtn").addEventListener("click",async()=>{if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;$("#installBtn").hidden=true});
+let autoRun=false;
+function autoBtn(){const missing=items.filter(i=>!covers.has(i.id)).length;const b=$("#autoBtn");if(!autoRun){b.hidden=!missing;b.textContent=`Find missing covers (${missing})`}}
+$("#autoBtn").addEventListener("click",async()=>{
+  const b=$("#autoBtn");if(autoRun){autoRun=false;return}
+  const todo=items.filter(i=>!covers.has(i.id));if(!todo.length)return;
+  autoRun=true;let found=0,done=0,offline=false;
+  for(const it of todo){
+    if(!autoRun)break;b.textContent=`Finding covers… ${done}/${todo.length} (tap to stop)`;
+    try{const c=await firstWorking(await findCovers(it));if(c){await setCover(it.id,await coverFromUrl(c.full));found++;render()}}catch(e){if(e.message==="offline"){offline=true;break}}
+    done++;await new Promise(r=>setTimeout(r,1100)); // be polite to MusicBrainz (1 request/second)
+  }
+  autoRun=false;autoBtn();
+  toast(offline?"Couldn't reach the cover databases":`Found ${found} of ${done} covers. Tap any item to change its cover.`);
+});
+$("#barLater").addEventListener("click",()=>{meta.snooze=new Date(Date.now()+3*864e5).toISOString();writeMeta();bars()});
+$("#iosLater").addEventListener("click",()=>{meta.iosDismissed=true;writeMeta();bars()});
+if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+/* ---------- covers: stored as small JPEGs in IndexedDB; found via MusicBrainz/Cover Art Archive and Wikipedia ---------- */
+const MUSIC=["Vinyl","CD","Cassette"],VIDEO=["DVD","Blu-ray","4K UHD","VHS"];
+const coverSrc=v=>v?.blob?URL.createObjectURL(v.blob):v?.url||"";
+function dropSrc(id){const old=covers.get(id);if(old&&old.startsWith("blob:"))URL.revokeObjectURL(old);covers.delete(id)}
+async function loadCovers(){try{for(const [id,v] of await idb.all("covers")){const s=coverSrc(v);if(s)covers.set(id,s)}render()}catch(e){}}
+async function setCover(id,v){await idb.set(id,v,"covers");dropSrc(id);covers.set(id,coverSrc(v))}
+async function removeCover(id){dropSrc(id);try{await idb.del(id,"covers")}catch(e){}}
+function loadImg(src,cors){return new Promise((res,rej)=>{const i=new Image();if(cors)i.crossOrigin="anonymous";i.onload=()=>res(i);i.onerror=()=>rej(new Error("img"));i.src=src})}
+function shrink(img,max=600){
+  const r=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");
+  c.width=Math.max(1,Math.round(img.naturalWidth*r));c.height=Math.max(1,Math.round(img.naturalHeight*r));
+  const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+  return new Promise((res,rej)=>{try{c.toBlob(b=>b?res(b):rej(new Error("blob")),"image/jpeg",.85)}catch(e){rej(e)}});
+}
+async function coverFromFile(f){const u=URL.createObjectURL(f);try{return {blob:await shrink(await loadImg(u))}}finally{URL.revokeObjectURL(u)}}
+// Download and keep a local copy when the host allows it; otherwise remember the link.
+async function coverFromUrl(url){try{return {blob:await shrink(await loadImg(url,true)),url}}catch(e){return {url}}}
+const blobToDataURL=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)});
+async function dataURLToBlob(d){return (await fetch(d)).blob()}
+const clean=v=>String(v||"").replace(/["\\]/g," ").trim();
+async function searchMB(t,a){
+  const q=`releasegroup:"${clean(t)}"`+(a?` AND artist:"${clean(a)}"`:"");
+  const r=await fetch("https://musicbrainz.org/ws/2/release-group/?fmt=json&limit=8&query="+encodeURIComponent(q));if(!r.ok)throw new Error("mb");
+  const j=await r.json();
+  return (j["release-groups"]||[]).map(g=>({thumb:`https://coverartarchive.org/release-group/${g.id}/front-250`,full:`https://coverartarchive.org/release-group/${g.id}/front-500`,label:[g.title,g["artist-credit"]?.[0]?.name,(g["first-release-date"]||"").slice(0,4)].filter(Boolean).join(" · ")}));
+}
+async function searchWiki(q){
+  const u="https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=10&prop=pageimages&piprop=thumbnail&pithumbsize=500&pilicense=any&gsrsearch="+encodeURIComponent(q);
+  const r=await fetch(u);if(!r.ok)throw new Error("wiki");const j=await r.json();
+  return Object.values(j.query?.pages||{}).filter(p=>p.thumbnail?.source).sort((a,b)=>a.index-b.index).map(p=>({thumb:p.thumbnail.source,full:p.thumbnail.source,label:p.title}));
+}
+async function findCovers(it){
+  const f=it.format,jobs=[];
+  if(MUSIC.includes(f))jobs.push(searchMB(it.title,it.creator));
+  const hint=MUSIC.includes(f)?`${it.creator||""} album`:VIDEO.includes(f)?`${it.year||""} film`:f==="Game"?`${it.platform||""} video game`:"";
+  jobs.push(searchWiki(`${it.title} ${hint}`.replace(/\s+/g," ").trim()));
+  if(VIDEO.includes(f)&&it.year)jobs.push(searchWiki(`${it.title} film`));
+  const res=await Promise.allSettled(jobs);
+  if(res.every(r=>r.status==="rejected"))throw new Error("offline");
+  const seen=new Set();return res.flatMap(r=>r.status==="fulfilled"?r.value:[]).filter(c=>!seen.has(c.thumb)&&seen.add(c.thumb));
+}
+// First result that actually loads (Cover Art Archive returns 404 when an album has no art)
+async function firstWorking(list){for(const c of list.slice(0,6)){try{await loadImg(c.thumb);return c}catch(e){}}return null}
+
+/* ---------- dialog ---------- */
+const dlg=$("#dlg"),form=$("#form");
+function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("on"),2200)}
+$("#fFormat").innerHTML=FORMATS.map(([f])=>`<option>${f}</option>`).join("");
+$("#fPlatform").innerHTML=`<option value="">Choose a console…</option>`+PLATFORMS.map(([g,l])=>`<optgroup label="${g}">${l.map(([n])=>`<option>${esc(n)}</option>`).join("")}</optgroup>`).join("");
+function loanToggle(fill){const on=$("#fStatus").value==="loaned";$("#loanWrap").style.display=on?"":"none";if(fill&&on&&!$("#fLoanDate").value)$("#fLoanDate").value=today()}
+function platToggle(){const g=$("#fFormat").value==="Game";$("#platWrap").style.display=g?"":"none";$("#creatorT").textContent=g?"Developer / publisher":"Artist / director / studio"}
+let pending=null; // {remove:true} | {promise, src}
+function draftItem(){return {id:editing?.id||"new",title:$("#fTitle").value||"?",creator:form.elements.creator.value,format:$("#fFormat").value,platform:$("#fPlatform").value}}
+function showPreview(src){$("#cPrev").innerHTML=src?`<img src="${esc(src)}" alt="Cover">`:art(draftItem());$("#cRemove").hidden=!src}
+function currentSrc(){return pending?(pending.remove?"":pending.src):editing?covers.get(editing.id)||"":""}
+function openItem(it){
+  editing=it||null;form.reset();pending=null;$("#cRes").hidden=true;$("#cRes").innerHTML="";
+  $("#dlgT").textContent=it?"Edit item":"Add item";$("#delBtn").style.visibility=it?"visible":"hidden";
+  $("#delBtn").textContent="Delete";$("#delBtn").dataset.armed="";
+  if(it){for(const k of FIELDS)if(form.elements[k])form.elements[k].value=it[k]??""}
+  else{$("#fFormat").value=fmt!=="All"?fmt:"Blu-ray";if(fmt==="Game"&&plat!=="All")$("#fPlatform").value=plat;$("#fStatus").value=tab==="wishlist"||tab==="loaned"?tab:"owned"}
+  platToggle();loanToggle(!it);showPreview(currentSrc());dlg.showModal();setTimeout(()=>$("#fTitle").focus(),30);
+}
+$("#fStatus").addEventListener("change",()=>{loanToggle(true);if($("#fStatus").value==="loaned")setTimeout(()=>$("#fLoanTo").focus(),0)});
+$("#fFormat").addEventListener("change",()=>{platToggle();if(!currentSrc())showPreview("")});
+$("#fTitle").addEventListener("input",()=>{if(!currentSrc())showPreview("")});
+$("#cFile").addEventListener("change",e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  const src=URL.createObjectURL(f);pending={src,promise:coverFromFile(f).finally(()=>setTimeout(()=>URL.revokeObjectURL(src),60000))};
+  showPreview(src);$("#cRes").hidden=true;
+});
+$("#cRemove").addEventListener("click",()=>{pending={remove:true};showPreview("")});
+$("#cFind").addEventListener("click",async()=>{
+  const it=draftItem();it.year=form.elements.year.value;
+  if(!$("#fTitle").value.trim()){toast("Enter a title first");$("#fTitle").focus();return}
+  const box=$("#cRes");box.hidden=false;box.innerHTML="<p>Searching…</p>";$("#cFind").disabled=true;
+  try{
+    const list=await findCovers(it);
+    if(!list.length){box.innerHTML="<p>No covers found. Check the title spelling, add the artist or year, or upload a photo.</p>";return}
+    box.innerHTML=`<p>Tap the right cover. Not here? Tweak the title, artist or year and search again, or upload a photo.</p><div class="cgrid">${list.map((c,i)=>`<button type="button" class="cpick" data-i="${i}" aria-pressed="false"><img src="${esc(c.thumb)}" alt="" loading="lazy"><span>${esc(c.label)}</span></button>`).join("")}</div>`;
+    box.querySelectorAll(".cpick img").forEach(img=>img.addEventListener("error",()=>{img.closest(".cpick").remove();if(!box.querySelector(".cpick"))box.innerHTML="<p>No covers found. Try different wording, or upload a photo.</p>"}));
+    box.onclick=e=>{const b=e.target.closest(".cpick");if(!b)return;const c=list[+b.dataset.i];
+      box.querySelectorAll(".cpick").forEach(x=>x.setAttribute("aria-pressed",x===b));
+      pending={src:c.thumb,promise:coverFromUrl(c.full)};showPreview(c.thumb)};
+  }catch(err){box.innerHTML="<p>Couldn't reach the cover databases. Check your internet connection and try again.</p>"}
+  finally{$("#cFind").disabled=false}
+});
+form.addEventListener("submit",async e=>{
+  e.preventDefault();const fd=new FormData(form),it={};
+  for(const k of FIELDS)if(fd.has(k))it[k]=String(fd.get(k)).trim();
+  if(!it.title)return;
+  if(it.status!=="loaned"){it.loanedTo="";it.loanDate=""}
+  if(it.format!=="Game")it.platform="";
+  it.price=it.price?String(parseFloat(it.price.replace(/[$,]/g,""))||""):"";
+  it.id=editing?editing.id:"m"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  it.added=editing?.added||new Date().toISOString();
+  $("#saveBtn").disabled=true;
+  try{
+    if(pending?.remove)await removeCover(it.id);
+    else if(pending?.promise){try{await setCover(it.id,await pending.promise)}catch(e){toast("Couldn't save that cover")}}
+    await put(it);dlg.close();toast(editing?"Saved":"Added to your shelf")
+  }catch(err){toast("Couldn't save — download a backup")}
+  $("#saveBtn").disabled=false;
+});
+$("#delBtn").addEventListener("click",async()=>{
+  const b=$("#delBtn");
+  if(!b.dataset.armed){b.dataset.armed="1";b.textContent="Tap again to delete";return}
+  try{await removeCover(editing.id);await del(editing.id);dlg.close();toast("Deleted")}catch(e){toast("Couldn't delete — try again")}
+});
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>b.closest("dialog").close()));
+
+/* ---------- import / export ---------- */
+const csvCell=v=>{v=String(v??"");return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function parseCSV(t){const rows=[];let row=[],cell="",q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'&&t[i+1]=='"'){cell+='"';i++}else if(c=='"')q=false;else cell+=c}else if(c=='"')q=true;else if(c==","){row.push(cell);cell=""}else if(c=="\n"||c=="\r"){if(c=="\r"&&t[i+1]=="\n")i++;row.push(cell);rows.push(row);row=[];cell=""}else cell+=c}if(cell||row.length){row.push(cell);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()))}
+async function copy(t,label){try{await navigator.clipboard.writeText(t);$("#ioMsg").textContent=label+" copied to clipboard"}catch(e){$("#ioText").value=t;$("#ioText").select();$("#ioMsg").textContent="Clipboard blocked — text is in the box, copy it from there"}}
+function toCSV(){return [FIELDS.join(","),...items.map(it=>FIELDS.map(k=>csvCell(it[k])).join(","))].join("\n")}
+$("#cpCsv").addEventListener("click",()=>copy(toCSV(),"CSV"));
+function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+const stamp=()=>new Date().toISOString().slice(0,10);
+$("#dlCsv").addEventListener("click",()=>download("media-shelf-"+stamp()+".csv",toCSV(),"text/csv"));
+async function backupJSON(){
+  let stored=new Map();try{stored=new Map(await idb.all("covers"))}catch(e){}
+  const out=[];
+  for(const {id,...r} of items){const v=stored.get(id);if(v?.blob){try{r.cover=await blobToDataURL(v.blob)}catch(e){}}else if(v?.url)r.cover=v.url;out.push(r)}
+  download("media-shelf-"+stamp()+".json",JSON.stringify(out,null,1),"application/json");markBackedUp();
+}
+$("#dlJson").addEventListener("click",backupJSON);
+$("#barBackup").addEventListener("click",()=>{backupJSON();toast("Backup downloaded")});
+$("#ioFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;$("#ioText").value=await f.text();$("#ioMsg").textContent="Loaded "+f.name+" — press Import";e.target.value=""});
+$("#impBtn").addEventListener("click",async()=>{
+  const t=$("#ioText").value.trim();if(!t)return;let rows=[];
+  try{
+    if(t[0]=="["||t[0]=="{"){const j=JSON.parse(t);rows=Array.isArray(j)?j:[j]}
+    else{const [h,...rs]=parseCSV(t),hd=h.map(x=>x.trim().toLowerCase());rows=rs.map(r=>Object.fromEntries(FIELDS.map(k=>[k,r[hd.indexOf(k.toLowerCase())]??""])))}
+  }catch(e){$("#ioMsg").textContent="Couldn't read that — check it's valid JSON or CSV";return}
+  const batch=[],coverJobs=[];let n=0;
+  for(const r of rows){
+    if(!r||!String(r.title||"").trim())continue;
+    const it={};for(const k of FIELDS)it[k]=String(r[k]??"").trim();
+    const fm=FORMATS.find(([f])=>f.toLowerCase()===it.format.toLowerCase().replace("bluray","blu-ray").replace(/^4k$/,"4k uhd"));it.format=fm?fm[0]:"Other";
+    if(!["owned","wishlist","loaned"].includes(it.status))it.status="owned";
+    if(it.format==="Game"&&it.platform){const m=Object.keys(PSHORT).find(n=>n.toLowerCase()===it.platform.toLowerCase()||PSHORT[n].toLowerCase()===it.platform.toLowerCase());if(m)it.platform=m}else if(it.format!=="Game")it.platform="";
+    it.added=it.added||new Date(Date.now()-n).toISOString();
+    it.id="m"+Date.now().toString(36)+n+Math.random().toString(36).slice(2,6);
+    const cv=typeof r.cover==="string"?r.cover:"";if(/^data:image\//.test(cv)||/^https:\/\//.test(cv))coverJobs.push([it.id,cv]);
+    batch.push(it);n++;
+  }
+  try{await putMany(batch)}catch(e){items=items.slice(0,items.length-batch.length);n=0}
+  for(const [id,cv] of coverJobs){try{await setCover(id,cv.startsWith("data:")?{blob:await dataURLToBlob(cv)}:{url:cv})}catch(e){}}
+  if(coverJobs.length){render();bars()}
+  $("#impBtn").disabled=false;$("#ioMsg").textContent="Imported "+n+" item"+(n==1?"":"s");if(n)$("#ioText").value="";
+});
+
+/* ---------- events ---------- */
+$("#addBtn").addEventListener("click",()=>openItem());
+$("#ioBtn").addEventListener("click",()=>{$("#ioMsg").textContent="";protStatus();$("#io").showModal()});
+$("#q").addEventListener("input",render);$("#sort").addEventListener("change",render);
+$("#viewBtn").addEventListener("click",()=>{view=view==="grid"?"list":"grid";try{localStorage.setItem("shelf-view",view)}catch(e){}render()});
+$("#tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b){tab=b.dataset.tab;render()}});
+$("#chips").addEventListener("click",e=>{const b=e.target.closest("[data-fmt]");if(b){fmt=b.dataset.fmt;plat="All";render()}});
+$("#consoles").addEventListener("click",e=>{const b=e.target.closest("[data-plat]");if(b){plat=b.dataset.plat;render()}});
+$("#out").addEventListener("click",e=>{const el=e.target.closest("[data-id]");if(el)openItem(items.find(i=>i.id===el.dataset.id))});
+$("#out").addEventListener("keydown",e=>{const el=e.target.closest("tr[data-id]");if(el&&e.key==="Enter")openItem(items.find(i=>i.id===el.dataset.id))});
+load();
+}
+</script>
+</body>
+</html>
